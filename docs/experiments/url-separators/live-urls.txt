@@ -1,0 +1,7 @@
+href="/docs/2023/12/05/esp-thermal-camera.html"
+href="/project/2023/05/06/icedip.html"
+href="/project/2023/05/06/wiprog.html"
+href="/project/2023/05/07/minecraft-xrisc-3l.html"
+href="/project/2023/05/09/minivolt.html"
+href="/project/2023/05/16/aircat.html"
+href="/project/2025/11/21/dectime.html"

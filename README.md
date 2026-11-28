@@ -1,0 +1,53 @@
+# shelve
+
+A small static site generator in Go, built to rebuild
+[oneday.comesfrom.space](https://oneday.comesfrom.space) without Ruby or
+Jekyll.
+
+It is deliberately **not** a general-purpose Jekyll replacement: the
+supported subset is exactly what that one site uses, and it grows only when
+the site grows. One day the subset may be big enough for other sites — the
+name is the whole promise.
+
+## Status
+
+**Scaffold (M0).** The CLI, data-model types, docs, and CI exist; nothing
+renders yet. See `docs/architecture.md` §Milestones for the plan and its
+gates.
+
+## Planned usage
+
+```sh
+shelve build ../oneday.comesfrom.space -o _site
+shelve serve ../oneday.comesfrom.space -a :4000
+```
+
+## Docs
+
+- [docs/requirements.md](docs/requirements.md) — the contract: FR/NFR,
+  acceptance criteria, out-of-scope list
+- [docs/jelly-surface.md](docs/jelly-surface.md) — the closed inventory of
+  the Jekyll constructs the site uses (tags, filters, variables, markdown,
+  permalinks) + the generated oracle output tree
+- [docs/architecture.md](docs/architecture.md) — pipeline, packages,
+  decisions, milestones
+- [AGENTS.md](AGENTS.md) — **read first if you are an agent working in this
+  repo**
+- [docs/experiments/url-separators/](docs/experiments/url-separators/README.md)
+  — why the URL rules in AGENTS.md exist
+
+## Repo layout
+
+```
+cmd/shelve/         CLI (build / serve / version)
+internal/config/    _config.yml
+internal/site/      data model (Site, Doc, Paginator)
+internal/markdown/  kramdown-subset rendering
+internal/liquid/    closed Liquid subset
+internal/pipeline/  build orchestration
+internal/server/    serve + live reload
+internal/watch/     debounced file watching
+docs/               requirements, surface inventory, architecture,
+                    experiments
+scripts/            verify-urls.sh (URL hygiene); diffcheck.sh (M1)
+```

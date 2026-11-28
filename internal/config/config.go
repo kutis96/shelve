@@ -6,7 +6,12 @@
 // and shelve must not break on them.
 package config
 
-import "errors"
+import (
+	"fmt"
+	"os"
+
+	"gopkg.in/yaml.v3"
+)
 
 // Config is the subset of Jekyll configuration that shelve understands.
 // Typed fields are the hot path; Raw is the escape hatch that makes any
@@ -45,8 +50,51 @@ type Config struct {
 }
 
 // Load reads and parses the config file at path (a _config.yml).
-//
-// Not implemented yet — see docs/architecture.md §Milestones.
 func Load(path string) (*Config, error) {
-	return nil, errors.New("config.Load: not implemented yet (scaffold)")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("config: reading %s: %w", path, err)
+	}
+	var raw map[string]any
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("config: parsing %s: %w", path, err)
+	}
+	if raw == nil {
+		raw = map[string]any{}
+	}
+
+	cfg := &Config{Raw: raw}
+	cfg.Title = stringOf(raw, "title")
+	cfg.Email = stringOf(raw, "email")
+	cfg.Author = stringOf(raw, "author")
+	cfg.Description = stringOf(raw, "description")
+	cfg.BaseURL = stringOf(raw, "baseurl")
+	cfg.URL = stringOf(raw, "url")
+	cfg.GitHubUsername = stringOf(raw, "github_username")
+	cfg.Timezone = stringOf(raw, "timezone")
+	cfg.ExcerptSeparator = stringOf(raw, "excerpt_separator")
+	cfg.Paginate = intOf(raw, "paginate")
+	cfg.PaginatePath = stringOf(raw, "paginate_path")
+	if list, ok := raw["exclude"].([]any); ok {
+		for _, v := range list {
+			if s, ok := v.(string); ok {
+				cfg.Exclude = append(cfg.Exclude, s)
+			}
+		}
+	}
+	return cfg, nil
+}
+
+func stringOf(m map[string]any, key string) string {
+	if s, ok := m[key].(string); ok {
+		return s
+	}
+	return ""
+}
+
+func intOf(m map[string]any, key string) int {
+	if n, ok := m[key].(int); ok {
+		return n
+	}
+	return 0
 }

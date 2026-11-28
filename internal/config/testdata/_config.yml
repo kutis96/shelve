@@ -1,0 +1,25 @@
+# Site settings (fixture: verbatim copy of the real site's _config.yml)
+title: ONEDAY.COMESFROM.SPACE
+email: spam@spacecatindustries.org
+author: Spacecat Industries
+description: >-
+  A living graveyard of shelved projects; some of which may yet be finished One Day™
+baseurl: ""
+url: ""
+
+github_username: kutis96
+
+# Build settings
+plugins:
+  - jekyll-feed
+  - jekyll-paginate
+exclude:
+  - README.md
+
+# Other settings
+timezone: Europe/Prague
+excerpt_separator: <!--more-->
+
+# Pagination
+paginate: 16
+paginate_path: "/projects/:num/"

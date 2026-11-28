@@ -1,18 +1,20 @@
 // Package pipeline orchestrates a full site build.
 //
-// Stages (docs/architecture.md §Pipeline):
+// Stages (docs/architecture.md §Pipeline). Per-document order follows
+// Jekyll: Liquid runs BEFORE markdown (so {% link %} works inside markdown
+// link targets), and the excerpt is split in raw markdown, then each half
+// is Liquid-rendered and markdown-converted separately.
 //
 //  1. load config                        (internal/config)
 //  2. discover documents + static assets
-//  3. parse front matter
-//  4. render markdown + split excerpts   (internal/markdown)
-//     — split on excerpt_separator BEFORE rendering; render both halves
-//  5. resolve URLs / permalinks
-//  6. build data model: site, prev/next (internal/site)
-//  7. apply layout + includes, render Liquid (internal/liquid)
-//  8. paginate paginated pages           (jekyll-paginate semantics)
-//  9. copy static assets byte-for-byte   (honouring exclude)
-// 10. write the output tree
+//  3. parse front matter                 (internal/frontmatter)
+//  4. resolve URLs / permalinks          (internal/site)
+//  5. build data model: site, prev/next (internal/site)
+//  6. per document: split raw excerpt → Liquid (body, excerpt) →
+//     layout + includes (Liquid) → markdown over the whole (internal/markdown)
+//  7. paginate paginated pages           (jekyll-paginate semantics)
+//  8. copy static assets byte-for-byte   (honouring exclude)
+//  9. write the output tree (+ remove stale files)
 package pipeline
 
 import "errors"

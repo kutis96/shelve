@@ -5,29 +5,36 @@
 ```
 _config.yml ──► config                      (internal/config)
 discovery   ──► documents (posts/pages) + static assets
-front matter ─► Doc.Data
-markdown    ──► Doc.Content / Doc.Excerpt   (internal/markdown)
-              — split on excerpt_separator BEFORE rendering; render both
-permalinks  ──► Doc.URL
-data model  ──► Site{Time, Pages, Posts} + prev/next   (internal/site)
-liquid      ──► layout + includes rendered per document (internal/liquid)
+front matter ─► Doc.Data                    (internal/frontmatter)
+permalinks  ──► Doc.URL                     (internal/site)
+data model  ──► Site{Time, Pages, Posts} + prev/next
+per document:
+  excerpts  ──► raw body split on excerpt_separator (both halves kept RAW)
+  liquid    ──► Liquid over raw body, then over raw excerpt   (internal/liquid)
+  layout    ──► layout + includes applied, Liquid again (content = raw body)
+  markdown  ──► goldmark over the WHOLE result → Doc.Content   (internal/markdown)
+                goldmark over the excerpt  → Doc.Excerpt
 pagination  ──► one output per page-number of paginated pages
 static copy ──► assets, byte-for-byte, minus exclude
 write       ──► outDir                      (internal/pipeline)
 ```
 
-Ordering matters: markdown renders before Liquid (Liquid sees rendered
-`content`/`excerpt`); URLs resolve before Liquid (templates read
-`page.url`); pagination slices the post list before Liquid runs for
-paginated pages.
+Ordering matters and follows Jekyll: **Liquid runs before markdown**
+(that is why `{% link %}` works inside markdown link targets); the excerpt
+is split on the separator in RAW markdown, then each half is Liquid-
+rendered and markdown-converted separately; URLs resolve before Liquid
+(templates read `page.url`); pagination slices the post list before Liquid
+runs for paginated pages. Template variables `post.excerpt` / `page.excerpt`
+are the FINAL rendered HTML (FR-7).
 
 ## Packages
 
 | package | responsibility | status (M0) |
 |---|---|---|
 | `cmd/shelve` | CLI dispatch (build / serve / version) | done (skeleton) |
-| `internal/config` | `_config.yml` → typed config + raw map | stub |
-| `internal/site` | data model: `Site`, `Doc`, `Paginator` | types only |
+| `internal/config` | `_config.yml` → typed config + raw map | M1 |
+| `internal/frontmatter` | YAML front matter split + parse | M1 |
+| `internal/site` | data model: `Site`, `Doc`, `Paginator` + URL resolution | M1 |
 | `internal/markdown` | kramdown-subset rendering | stub |
 | `internal/liquid` | the closed Liquid subset | stub |
 | `internal/pipeline` | build orchestration | stub |

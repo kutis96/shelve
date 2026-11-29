@@ -1,6 +1,9 @@
 package frontmatter
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestSplit(t *testing.T) {
 	tests := []struct {
@@ -72,7 +75,8 @@ func TestSplit(t *testing.T) {
 				return
 			}
 			for k, want := range tt.wantFields {
-				if got, ok := fields[k]; !ok || got != want {
+				got, ok := fields[k]
+				if !ok || !reflect.DeepEqual(got, want) {
 					t.Errorf("fields[%q] = %v (ok=%v), want %v", k, got, ok, want)
 				}
 			}

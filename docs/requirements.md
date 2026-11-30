@@ -97,10 +97,10 @@ ground truth. Confirmed rendering facts (verified against the oracle,
 
 | construct in source | oracle output |
 |---|---|
-| `![alt](src){:.dithered-inverted}` | `<img src="src" alt="alt" class="dithered-inverted" />` |
+| `![alt](src){:.dithered-inverted}` (standalone line) | `<p><img src="src" alt="alt" class="dithered-inverted" /></p>` — kramdown wraps standalone images in a paragraph |
 | `~~text~~` | `<del>text</del>` |
-| fenced code with language (```json5) | `<pre><code class="language-json5">…</code></pre>` |
-| indented code block | `<pre><code class="language-plaintext highlighter-rouge">…</code></pre>` |
+| fenced code with language (```json5) | oracle: Rouge-wrapped; **shelve deviates by owner decision 2026-11-30**: plain `<pre><code class="language-json5">…</code></pre>` |
+| indented code block | oracle: Rouge-wrapped `highlighter-rouge`; **shelve deviates (same decision)**: plain `<pre><code>…</code></pre>` — diffcheck compares code blocks by content only |
 | `- [ ]` / `- [x]` | `<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled="disabled" [checked="checked"] />…</li>` — 236 such items in the projects list page alone |
 | `[^1]` + `[^1]: text` | `<sup id="fnref:1" role="doc-noteref"><a href="#fn:1" class="footnote" rel="footnote">1</a></sup>` and a `<div class="footnotes" role="doc-endnotes">` containing `<li id="fn:1" role="doc-endnote">…` |
 | markdown headings | auto-IDs per kramdown (e.g. `<h2 id="unfinished-bits">`); layout-supplied headings are raw HTML and stay id-less |
@@ -137,7 +137,7 @@ One paginated page today (the projects index); implement the general case:
 - `paginate` (16) posts per page;
 - page 1 at the base path; page N ≥ 2 at `paginate_path` with `:num`
   substituted and an index document (no such higher page exists in the
-  oracle today — 8 posts ÷ 16/page = exactly one page, which exercises the
+  oracle today — 9 posts ÷ 16/page = exactly one page, which exercises the
   "NO MORE RESULTS" branch);
 - variables: `paginator.posts`, `.page`, `.total_pages`, `.total_posts`,
   `.previous_page`, `.next_page`, `.previous_page_path`,
@@ -206,10 +206,12 @@ Copy non-processed files byte-for-byte, preserving structure; honour
 - **Oracle**: `bundle exec jekyll build` in `../oneday.comesfrom.space`
   (`make oracle`). Its `_site/` is ground truth. Rebuild it whenever the
   site source changes.
-- **Semantic diff** (M1, `scripts/diffcheck.sh`): file-set equality (modulo
-  `feed.xml`, which shelve intentionally does not emit), then per-file HTML
-  comparison after whitespace normalization — text content, `href`/`src`,
-  `class`, `id`. First N mismatches reported.
+- **Semantic diff** (`scripts/diffcheck.py`, `make diffcheck`): file-set
+  equality (modulo `feed.xml`, which shelve intentionally does not emit),
+  then per-file HTML comparison after entity/whitespace normalization —
+  tag structure, attributes, text content. Code blocks compare by CONTENT
+  only (owner-approved no-Rouge deviation). Binary assets byte-compare.
+  First divergence reported with context.
 - **URL hygiene**: `scripts/verify-urls.sh` (`make check`) verifies every
   concrete path documented in this repo against the oracle. Exists because
   of `docs/experiments/url-separators/`.

@@ -42,19 +42,20 @@ Before writing code, read — in this order — this file,
 ## Commands
 
 ```sh
-make build    # static binary into bin/shelve
-make test     # go test ./...
-make run      # shelve serve against the real site, :4000
-make oracle   # rebuild the Jekyll reference output (ground truth)
-make check    # scripts/verify-urls.sh — documented paths vs oracle
+make build     # static binary into bin/shelve
+make test      # go test ./...
+make run       # shelve serve against the real site, :4000 (M4)
+make oracle    # rebuild the Jekyll reference output (ground truth)
+make check     # scripts/verify-urls.sh — documented paths vs oracle
+make diffcheck # build + semantic diff of output vs the oracle (THE gate)
 ```
 
 ## Definition of done for any change
 
 - code + tests
 - `make build`, `make test`, `make check` pass
-- if it touches rendered output: the oracle diff (`scripts/diffcheck.sh`,
-  once it exists in M1) shows no new mismatches
+- if it touches rendered output: `make diffcheck` (semantic diff vs the
+  oracle, `scripts/diffcheck.py`) shows no new mismatches
 - if it changes the supported subset: `docs/jelly-surface.md` updated
 - the commit message says which milestone / FR it advances
 

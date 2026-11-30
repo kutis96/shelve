@@ -11,16 +11,22 @@ name is the whole promise.
 
 ## Status
 
-**Scaffold (M0).** The CLI, data-model types, docs, and CI exist; nothing
-renders yet. See `docs/architecture.md` §Milestones for the plan and its
-gates.
+**Build pipeline complete (M3, 2026-11-30).** `shelve build` reproduces the
+Jekyll oracle for the whole site — `make diffcheck` reports 67/68 files
+semantically identical; the one absent file is `feed.xml`, intentionally
+dropped (owner decision). Serve mode with live reload is next (M4), then
+the GitHub Pages deploy workflow (M5).
 
-## Planned usage
+## Usage
 
 ```sh
-shelve build ../oneday.comesfrom.space -o _site
-shelve serve ../oneday.comesfrom.space -a :4000
+make build     # static binary into bin/shelve
+bin/shelve build ../oneday.comesfrom.space -o _site
+# shelve serve — M4, not implemented yet
 ```
+
+`make diffcheck` rebuilds and semantically diffs the output against the
+Jekyll oracle (`make oracle`). `make check` verifies URL hygiene.
 
 ## Docs
 
@@ -49,5 +55,5 @@ internal/server/    serve + live reload
 internal/watch/     debounced file watching
 docs/               requirements, surface inventory, architecture,
                     experiments
-scripts/            verify-urls.sh (URL hygiene); diffcheck.sh (M1)
+scripts/            verify-urls.sh (URL hygiene); diffcheck.py (oracle diff)
 ```

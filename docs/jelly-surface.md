@@ -6,7 +6,7 @@ grows. **When the site adds a new tag, filter, construct, or plugin
 behaviour, update this file first**: it is the contract, and the oracle
 diff + `scripts/verify-urls.sh` are the tests.
 
-Inventory date: 2026-11-28. Site state: 8 posts, 3 layouts, 6 includes,
+Inventory date: 2026-11-30 (site state re-checked). Site state: 9 posts, 3 layouts, 6 includes,
 plugins `jekyll-paginate` + `jekyll-feed`[1].
 
 [1] jekyll-feed is in the site's Gemfile but is **explicitly out of scope**
@@ -77,6 +77,56 @@ continuation lines); `---` horizontal rules; footnotes (`[^1]`, one on the
 site today); inline HTML (`<style>`, `<script>`, `<sub>`, `<br>`, HTML
 entities).
 
+### Oracle-verified rendering facts (kramdown 2.4.0 + kramdown-parser-gfm 1.1.0)
+
+Verified against the oracle build and/or gem source, 2026-11-30:
+
+- **Smart quotes** on text content only: U+2018/2019/201C/201D characters
+  (not entities). Code spans, raw HTML and attribute values are untouched.
+- **Typographic symbols**: `...` → … (U+2026) in text. Closed subset — the
+  other kramdown rules (`--`→ndash, `---`→mdash, guillemets) do not occur
+  in this site's body text; add them here if the site gains them.
+- **Task lists** (kramdown-parser-gfm `parse_list`, gem source verified):
+  a task item is one whose first paragraph starts with `[ ] `/`[x] `;
+  once ANY direct item of the list is a task, ALL items from that point on
+  get `class="task-list-item"` — plain siblings included; items before the
+  first checkbox stay plain. The list itself gets `class="task-list"`.
+  No space between the `<input … />` and the item text (the marker regex
+  consumes it).
+- **Images**: every site image is a standalone paragraph, rendered as
+  `<p><img src=… alt=… [class=…] /></p>`. Inline images in running text do
+  not occur; if they ever do, goldmark's native renderer (paragraph-wrapped)
+  is the fallback.
+- **`<mailto:ADDR>` autolinks**: link TEXT is the bare address —
+  `<a href="mailto:x@y.z">x@y.z</a>` (goldmark would include `mailto:`).
+- **Bare URLs in text stay plain** — kramdown does not autolink, so shelve
+  must NOT enable goldmark's Linkify extension (oracle: esp-thermal-camera
+  keeps `https://anything.anywhere` as text). GFM Tables are unused too;
+  only Strikethrough + TaskList from the GFM bundle.
+- **Footnote backlink arrow**: bare `&#8617;`, no U+FE0E variation selector.
+- **Void elements self-close** (`<br />`, `<input … />`); entities are
+  decoded to characters then re-escaped for `< > & " '` (so `&nbsp;` →
+  U+00A0 character, `&lt;TM&gt;` stays escaped).
+
+### Known deviations (owner-approved)
+
+- **Code blocks**: plain `<pre><code>` — fenced with a language keeps only
+  the `language-*` class on `<code>`. The oracle's Rouge wrapper divs and
+  token spans are NOT reproduced. Owner decision 2026-11-30 ("skip code
+  highlighting altogether, just render it as a pre block").
+  `scripts/diffcheck.py` therefore compares code blocks by content only.
+
+### Pipeline semantics (Jekyll source verified)
+
+- **`.html`/`.htm` documents are Liquid-only** — Jekyll runs markdown
+  converters by file extension, so 404.html and projects/index.html never
+  pass through kramdown; their raw HTML stays byte-exact (blank lines inside
+  `<div>` included). Only `.md` bodies get markdown rendering.
+- **Post ordering**: date ascending with tie-break path ascending (Jekyll
+  `document.rb#<=>`) — for equal dates the EARLIER filename is OLDER. This
+  decides SELECT PREV/NEXT on same-date posts (oracle: icedip older than
+  wiprog, both 2023-05-06).
+
 ## Permalinks
 
 Patterns only — concrete output paths live in the generated table below:
@@ -122,6 +172,7 @@ img/aircat/prototype.jpg
 img/aircat/ratsnest.jpg
 img/aircat/sample-data.png
 img/bitforge/bitforge-screen.png
+img/dither/closeup-scaled.png
 img/esp-thermal/esp-thermal-wiring.jpg
 img/esp-thermal/thermal-hand.jpg
 img/esp-thermal/thermug.gif
@@ -160,6 +211,7 @@ project/2023/05/09/minivolt.html
 project/2023/05/16/aircat.html
 project/2025/11/21/dectime.html
 project/2026/11/28/bitforge.html
+project/2026/11/29/dithering.html
 projects/index.html
 projects/list.html
 settings.html

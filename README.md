@@ -59,3 +59,9 @@ docs/               requirements, surface inventory, architecture,
                     experiments
 scripts/            verify-urls.sh (URL hygiene); diffcheck.py (oracle diff)
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE). Note: `internal/markdown/smartquotes.go` is a
+port of kramdown's MIT-licensed RubyPants (itself a port of SmartyPants);
+attribution is kept in that file.

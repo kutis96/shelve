@@ -22,6 +22,8 @@
 package markdown
 
 import (
+	"bytes"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -42,11 +44,17 @@ func Render(raw string) (string, error) {
 	if err := converter().Convert([]byte(preprocess(raw)), &sb); err != nil {
 		return "", err
 	}
-	return sb.String(), nil
+	// kramdown re-serializes void elements self-closed; goldmark passes raw
+	// HTML through verbatim, so normalize after rendering.
+	return selfCloseVoid(sb.String()), nil
 }
 
+// Extensions: only what the site uses (closed subset). Deliberately NOT
+// extension.GFM — its Linkify turns bare URLs into links (oracle fact:
+// esp-thermal-camera keeps "https://anything.anywhere" as plain text) and
+// Table is unused. Strikethrough + TaskList are both in use.
 var shared = goldmark.New(
-	goldmark.WithExtensions(extension.GFM, extension.Footnote),
+	goldmark.WithExtensions(extension.Strikethrough, extension.TaskList, extension.Footnote),
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 	goldmark.WithRendererOptions(
 		html.WithUnsafe(),
@@ -63,26 +71,43 @@ var shared = goldmark.New(
 func converter() goldmark.Markdown { return shared }
 
 // ---------------------------------------------------------------------------
-// Preprocessing: kramdown image attribute syntax
+// Preprocessing: mailto autolinks, then kramdown image attribute syntax
 // ---------------------------------------------------------------------------
 
-// imageAttrRE matches ![alt](url){attrs} — the kramdown attribute syntax
-// that goldmark cannot parse.
-var imageAttrRE = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)\{[^}]*\}`)
+// mailtoRE matches <mailto:ADDR> — the only autolink form in use.
+var mailtoRE = regexp.MustCompile(`<mailto:([^<>\s]+)>`)
 
-// imagePartsRE decomposes a match into alt / url / attrs groups.
-var imagePartsRE = regexp.MustCompile(`^!\[([^\]]*)\]\(([^)]*)\)\{([^}]*)\}$`)
+// imageLineRE matches a WHOLE-LINE markdown image with optional kramdown
+// attributes. Only standalone images are rewritten (oracle fact: every site
+// image is its own paragraph); inline ones fall through to goldmark's native
+// renderer, which already wraps them in <p>.
+var imageLineRE = regexp.MustCompile(`^!\[([^\]]*)\]\(([^)]*)\)(?:\{([^}]*)\})?$`)
 
 func preprocess(src string) string {
-	return imageAttrRE.ReplaceAllStringFunc(src, func(m string) string {
-		parts := imagePartsRE.FindStringSubmatch(m)
-		if parts == nil {
-			return m
-		}
-		alt, url := parts[1], parts[2]
-		attrs := strings.TrimPrefix(parts[3], ":") // kramdown: {: .class #id k=v}
-		return kramdownImg(alt, url, attrs)
+	// Oracle fact (contact.html): kramdown's link TEXT is the bare address,
+	// while goldmark includes "mailto:" in it. Rewrite to an explicit markdown
+	// link before parsing; also keeps the region extractor from seeing a tag.
+	src = mailtoRE.ReplaceAllStringFunc(src, func(m string) string {
+		addr := m[len("<mailto:") : len(m)-1]
+		return "[" + addr + "](mailto:" + addr + ")"
 	})
+
+	// Standalone images: kramdown renders them as <p><img … /></p>. A raw-HTML
+	// <img> would be a block to goldmark (no paragraph), so emit the wrapper.
+	lines := strings.Split(src, "\n")
+	for i, line := range lines {
+		t := strings.TrimSpace(line)
+		if !strings.HasPrefix(t, "![") {
+			continue
+		}
+		m := imageLineRE.FindStringSubmatch(t)
+		if m == nil {
+			continue
+		}
+		attrs := strings.TrimPrefix(m[3], ":") // kramdown: {: .class #id k=v}
+		lines[i] = "<p>" + kramdownImg(m[1], m[2], attrs) + "</p>"
+	}
+	return strings.Join(lines, "\n")
 }
 
 // kramdownImg builds the oracle <img> markup for ![alt](url){#id .class k=v}.
@@ -142,10 +167,43 @@ func escapeAttr(s string) string {
 // Custom renderers: kramdown-specific markup (oracle-verified)
 // ---------------------------------------------------------------------------
 
+// renderSmartQuotedText mirrors goldmark's default text renderer but applies
+// kramdown's smart quotes to the text value first. Code spans and raw HTML are
+// separate node types and never reach this function — matching kramdown, which
+// smart-quotes text elements only.
+//
+// Order matters and follows kramdown: smart quotes apply at PARSE time (to the
+// raw text, so entity references like &#39; do not become quote characters),
+// while entity resolution and HTML escaping happen at OUTPUT time — exactly
+// what goldmark's default writer does, so we delegate to it.
+func renderSmartQuotedText(w util.BufWriter, source []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	t := n.(*ast.Text)
+	value := t.Segment.Value(source)
+	if t.IsRaw() {
+		html.DefaultWriter.RawWrite(w, value)
+	} else {
+		// Quotes first (their rules look ahead at literal dots), then
+		// typographic symbols — kramdown applies both at parse time.
+		html.DefaultWriter.Write(w, []byte(typographicSymbols(smartQuotes(string(value)))))
+	}
+	if t.HardLineBreak() {
+		_, _ = w.WriteString("<br />\n") // XHTML mode (html.WithXHTML)
+	} else if t.SoftLineBreak() {
+		_ = w.WriteByte('\n')
+	}
+	return ast.WalkContinue, nil
+}
+
 type kramdownRenderers struct{}
 
 // RegisterFuncs implements renderer.NodeRenderer.RegisterFuncs.
 func (kramdownRenderers) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(ast.KindText, renderSmartQuotedText)
+	reg.Register(ast.KindList, renderList)
+	reg.Register(ast.KindCodeSpan, renderCodeSpan)
 	reg.Register(ast.KindListItem, renderListItem)
 	reg.Register(gast.KindTaskCheckBox, renderTaskCheckBox)
 	reg.Register(ast.KindCodeBlock, renderPlainCodeBlock)
@@ -156,31 +214,77 @@ func (kramdownRenderers) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) 
 	reg.Register(gast.KindFootnoteList, renderFootnoteList)
 }
 
-// Task list items: <li class="task-list-item"> + the checkbox inline.
-// (A task item is a ListItem whose inlines include a TaskCheckBox node.)
+// Task list markup follows kramdown-parser-gfm's parse_list (verified in
+// gem source + oracle): a task item is one whose first paragraph starts with
+// "[ ] "/"[x] "; once ANY direct item of the list is a task, ALL items from
+// that point on get class="task-list-item" — plain siblings included — and
+// the list itself gets class="task-list". Items before the first checkbox
+// stay plain.
 func renderListItem(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
-	if entering {
-		if hasTaskCheckBox(node) {
-			_, _ = w.WriteString(`<li class="task-list-item">`)
-		} else {
-			_, _ = w.WriteString(`<li>`)
-		}
+	li := node.(*ast.ListItem)
+	if entering && listItemClass(li) != "" {
+		_, _ = w.WriteString(`<li class="task-list-item">`)
+	} else if entering {
+		_, _ = w.WriteString(`<li>`)
 	} else {
-		_, _ = w.WriteString(`</li>\n`)
+		_, _ = w.WriteString("</li>\n")
 	}
 	return ast.WalkContinue, nil
 }
 
-func hasTaskCheckBox(n ast.Node) bool {
-	found := false
-	_ = ast.Walk(n, func(child ast.Node, entering bool) (ast.WalkStatus, error) {
-		if _, ok := child.(*gast.TaskCheckBox); ok {
-			found = true
-			return ast.WalkStop, nil
+// listItemClass returns the class for a ListItem per the accumulation rule,
+// or "" when it stays plain.
+func listItemClass(li *ast.ListItem) string {
+	parent, ok := li.Parent().(*ast.List)
+	if !ok {
+		return ""
+	}
+	firstTask := -1
+	idx := 0
+	for c := parent.FirstChild(); c != nil; c = c.NextSibling() {
+		childLI, isLI := c.(*ast.ListItem)
+		if !isLI {
+			continue
 		}
-		return ast.WalkContinue, nil
-	})
-	return found
+		if firstTask < 0 && isTaskItem(childLI) {
+			firstTask = idx
+		}
+		idx++
+	}
+	if firstTask >= 0 && itemIndex(parent, li) >= firstTask {
+		return "task-list-item"
+	}
+	return ""
+}
+
+func itemIndex(list *ast.List, li ast.Node) int {
+	i := 0
+	for c := list.FirstChild(); c != nil; c = c.NextSibling() {
+		if _, isLI := c.(*ast.ListItem); isLI {
+			if c == li {
+				return i
+			}
+			i++
+		}
+	}
+	return -1
+}
+
+// isTaskItem: first child block starts with a TaskCheckBox (goldmark's shape
+// for "- [ ] text" / "- [x] text": ListItem → TextBlock → TaskCheckBox, Text;
+// matching the gfm parser's leading-marker regex).
+func isTaskItem(li *ast.ListItem) bool {
+	c := li.FirstChild()
+	if c == nil {
+		return false
+	}
+	switch c.(type) {
+	case *ast.Paragraph, *ast.TextBlock:
+	default:
+		return false
+	}
+	_, ok := c.FirstChild().(*gast.TaskCheckBox)
+	return ok
 }
 
 // Task checkbox: the oracle's exact input element.
@@ -189,27 +293,32 @@ func renderTaskCheckBox(w util.BufWriter, source []byte, node ast.Node, entering
 		return ast.WalkContinue, nil
 	}
 	n := node.(*gast.TaskCheckBox)
+	// Oracle fact (projects/list.html): NO space between the input and the
+	// item text, checked or unchecked.
 	if n.IsChecked {
-		_, _ = w.WriteString(`<input type="checkbox" class="task-list-item-checkbox" disabled="disabled" checked="checked" /> `)
+		_, _ = w.WriteString(`<input type="checkbox" class="task-list-item-checkbox" disabled="disabled" checked="checked" />`)
 	} else {
-		_, _ = w.WriteString(`<input type="checkbox" class="task-list-item-checkbox" disabled="disabled" /> `)
+		_, _ = w.WriteString(`<input type="checkbox" class="task-list-item-checkbox" disabled="disabled" />`)
 	}
 	return ast.WalkContinue, nil
 }
 
-// Indented (unfenced) code blocks get the highlighter-rouge class.
+// Indented (unfenced) code blocks: plain <pre><code>. Owner decision
+// 2026-11-30: no syntax highlighting — the oracle's Rouge spans are not
+// reproduced; content stays raw.
 func renderPlainCodeBlock(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	if entering {
-		_, _ = w.WriteString(`<pre><code class="language-plaintext highlighter-rouge">`)
+		_, _ = w.WriteString(`<pre><code>`)
 		writeCodeLines(w, source, node)
 	} else {
-		_, _ = w.WriteString(`</code></pre>\n`)
+		_, _ = w.WriteString("</code></pre>\n")
 	}
 	return ast.WalkContinue, nil
 }
 
-// Fenced code: language class when a language is given, otherwise the
-// highlighter-rouge fallback (oracle fact).
+// Fenced code: plain <pre><code>, with a language class when one is given.
+// (Owner decision 2026-11-30: no syntax highlighting — the oracle's Rouge
+// spans are not reproduced; content stays raw.)
 func renderFencedCodeBlock(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	n := node.(*ast.FencedCodeBlock)
 	if entering {
@@ -218,13 +327,63 @@ func renderFencedCodeBlock(w util.BufWriter, source []byte, node ast.Node, enter
 			_, _ = w.WriteString(` class="language-`)
 			_, _ = w.Write(lang)
 			_, _ = w.WriteString(`"`)
-		} else {
-			_, _ = w.WriteString(` class="language-plaintext highlighter-rouge"`)
 		}
 		_, _ = w.WriteString(`>`)
 		writeCodeLines(w, source, node)
 	} else {
-		_, _ = w.WriteString(`</code></pre>\n`)
+		_, _ = w.WriteString("</code></pre>\n")
+	}
+	return ast.WalkContinue, nil
+}
+
+// Inline code: kramdown emits the plaintext highlighter class even without a
+// highlighter (oracle fact: every non-Rouge inline code carries it).
+func renderCodeSpan(w util.BufWriter, source []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		_, _ = w.WriteString(`</code>`)
+		return ast.WalkContinue, nil
+	}
+	c := n.(*ast.CodeSpan)
+	_, _ = w.WriteString(`<code class="language-plaintext highlighter-rouge">`)
+	// CodeSpan is an inline node: content lives in child Text segments (no
+	// Lines()). Newlines inside a code span become spaces, goldmark-style.
+	for c2 := c.FirstChild(); c2 != nil; c2 = c2.NextSibling() {
+		value := c2.(*ast.Text).Segment.Value(source)
+		if bytes.HasSuffix(value, []byte("\n")) {
+			html.DefaultWriter.RawWrite(w, value[:len(value)-1])
+			html.DefaultWriter.RawWrite(w, []byte(" "))
+		} else {
+			html.DefaultWriter.RawWrite(w, value)
+		}
+	}
+	return ast.WalkSkipChildren, nil
+}
+
+// Lists: kramdown-parser-gfm adds class="task-list" when any direct item is
+// a task (see listItemClass for the full rule).
+func renderList(w util.BufWriter, source []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	l := n.(*ast.List)
+	tag := "ul"
+	if l.IsOrdered() {
+		tag = "ol"
+	}
+	if entering {
+		_ = w.WriteByte('<')
+		_, _ = w.WriteString(tag)
+		if tag == "ol" && l.Start != 1 {
+			fmt.Fprintf(w, ` start="%d"`, l.Start)
+		}
+		for c := l.FirstChild(); c != nil; c = c.NextSibling() {
+			if li, ok := c.(*ast.ListItem); ok && isTaskItem(li) {
+				_, _ = w.WriteString(` class="task-list"`)
+				break
+			}
+		}
+		_, _ = w.WriteString(">\n")
+	} else {
+		_, _ = w.WriteString("</")
+		_, _ = w.WriteString(tag)
+		_, _ = w.WriteString(">\n")
 	}
 	return ast.WalkContinue, nil
 }
@@ -260,7 +419,8 @@ func renderFootnoteBacklink(w util.BufWriter, source []byte, node ast.Node, ente
 	}
 	n := node.(*gast.FootnoteBacklink)
 	is := strconv.Itoa(n.Index)
-	_, _ = w.WriteString(`&#160;<a href="#fnref:` + is + `" class="reversefootnote" role="doc-backlink">&#8617;&#xfe0e;</a>`)
+	// Oracle fact: bare &#8617; (no U+FE0E variation selector).
+	_, _ = w.WriteString(`&#160;<a href="#fnref:` + is + `" class="reversefootnote" role="doc-backlink">&#8617;</a>`)
 	return ast.WalkContinue, nil
 }
 
@@ -269,9 +429,10 @@ func renderFootnote(w util.BufWriter, source []byte, node ast.Node, entering boo
 	n := node.(*gast.Footnote)
 	is := strconv.Itoa(n.Index)
 	if entering {
-		_, _ = w.WriteString(`<li id="fn:` + is + `" role="doc-endnote">\n`)
+		_, _ = w.WriteString(`<li id="fn:` + is + `" role="doc-endnote">
+`)
 	} else {
-		_, _ = w.WriteString(`</li>\n`)
+		_, _ = w.WriteString("</li>\n")
 	}
 	return ast.WalkContinue, nil
 }
@@ -280,9 +441,11 @@ func renderFootnote(w util.BufWriter, source []byte, node ast.Node, entering boo
 // (unlike goldmark's default, the oracle has no <hr> inside).
 func renderFootnoteList(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	if entering {
-		_, _ = w.WriteString(`<div class="footnotes" role="doc-endnotes">\n<ol>\n`)
+		_, _ = w.WriteString(`<div class="footnotes" role="doc-endnotes">
+<ol>
+`)
 	} else {
-		_, _ = w.WriteString(`</ol>\n</div>\n`)
+		_, _ = w.WriteString("</ol>\n</div>\n")
 	}
 	return ast.WalkContinue, nil
 }

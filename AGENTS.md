@@ -30,7 +30,9 @@ Before writing code, read — in this order — this file,
    `docs/architecture.md §Milestones`. A feature is done when the oracle
    diff passes its gate — not when it "looks right".
 5. **Stdlib first.** New dependencies only with a justification in the
-   commit message (allowed set: YAML parser, goldmark, fsnotify — NFR-1).
+   commit message (allowed set: goldmark, fsnotify — NFR-1). YAML is
+   hand-rolled for the closed subset (`internal/yamlite`), like Liquid —
+   deliberately not a library dependency.
 6. **Deterministic output.** Sort before any template iteration; identical
    inputs must produce identical bytes (except `site.time`).
 7. **Errors name files.** Any build failure must identify the source file

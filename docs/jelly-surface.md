@@ -19,6 +19,44 @@ See requirements FR-2 for the key table. Note: `baseurl` and `url` are
 empty strings on this site — `prepend: site.baseurl` must still produce the
 correct (unchanged) path.
 
+## YAML subset (hand-rolled `internal/yamlite`)
+
+Shelve does not depend on a general-purpose YAML library. `_config.yml` and
+every document front-matter block are parsed by `internal/yamlite`, a small
+line-based parser for the **closed subset** below — the same discipline as the
+Liquid engine (rule 2). A construct outside the subset fails loudly, naming
+the line (rule 7), so a growing site gets an explicit error instead of a silent
+misparse.
+
+Verified inventory (2026-11-30; `_config.yml` + all 21 front-matter blocks):
+
+| construct | where | example (verbatim) |
+|---|---|---|
+| `key: plain-scalar` | config, all front matter | `title: ONEDAY.COMESFROM.SPACE`, `permalink: /404.html` |
+| integer scalar | `_config.yml` only | `paginate: 16` (the site's sole int) |
+| double-quoted string (+ optional inline comment) | config, post titles | `"/projects/:num/"`; `baseurl: "" # the subpath…` |
+| `- scalar` list under a bare key | front matter (`categories`, `tags`) | `  - implemented` |
+| folded block scalar `>-` (header may carry an inline comment) | `_config.yml` description | `description: >- # this means to ignore newlines until "baseurl:"` |
+| full-line comments, blank lines | everywhere | `# Site settings` |
+
+Value types produced: `string`, `int`, `bool`, `nil`, or `[]any` of scalars.
+Double-quoted strings honour the escapes `\" \\ \n \t \r`; single-quoted use
+the `''` escape; booleans accept YAML 1.1's `true/false/yes/no/on/off`. (The
+site uses none of single-quotes, booleans, or nulls today — supported for cheap
+completeness.)
+
+**Not supported (loud error, line-numbered):** nested mappings, nested lists,
+anchors/aliases (`&`/`*`), flow syntax (`{…}`, `[…]`), multi-document streams,
+tabs in indentation. If the site ever needs one of these, extend this table
+first (rule 2) and grow `internal/yamlite`.
+
+The parser is pinned by golden tests: `internal/yamlite/testdata/*.yml` are the
+real blocks extracted from the oracle site; each `.json` records what the
+reference parser (`go.yaml.in/yaml/v3`) produced before it was removed. To add a
+new block to the set after the site's YAML grows, extract its fenced content to
+a `.yml`, record any maintained YAML 1.1 implementation's output as the `.json`,
+and confirm `go test ./internal/yamlite/` still passes.
+
 ## Liquid tags
 
 | tag | used in | example (verbatim from source) |

@@ -42,6 +42,7 @@ both keys reversed; for equal dates the earlier filename is OLDER.
 | `cmd/shelve` | CLI dispatch (build / serve / version) | build done; serve stub |
 | `internal/config` | `_config.yml` → typed config + raw map | done (M1a) |
 | `internal/frontmatter` | YAML front matter split + parse | done (M1a) |
+| `internal/yamlite` | closed-subset YAML parser used by config + front matter | done (2026-11-30; replaces the yaml library dependency) |
 | `internal/site` | data model: URLs, permalinks | done (M1a) |
 | `internal/markdown` | kramdown-subset rendering (goldmark + deltas) | done (M1b/M3) |
 | `internal/liquid` | the closed Liquid subset | done (M2) |
@@ -66,6 +67,15 @@ both keys reversed; for equal dates the earlier filename is OLDER.
   `docs/jelly-surface.md`. Decision gate: M2. Criterion: every example in
   the inventory passes the oracle diff; anything it gets wrong, we
   implement ourselves.
+- **YAML**: hand-rolled for the closed subset (`internal/yamlite`) — a
+  line-based parser covering exactly what `_config.yml` and the front matter
+  use (plain/quoted scalars, one int, `- scalar` lists, `|`/`>` block
+  scalars, comments). No anchors/flow/nesting; anything outside the subset
+  errors loudly with a line number. Rationale: the site's YAML is a tiny
+  closed set of string key-value pairs plus two lists and one folded scalar —
+  pulling in a full YAML library (and all its quirks) was overkill, so we own
+  the small parser instead, pinned by golden tests against the reference
+  parser's output. Replaces `go.yaml.in/yaml/v3` (2026-11-30).
 - **Watching**: fsnotify (pure Go; kqueue on macOS, inotify on Linux),
   ~150 ms debounce, rebuild-on-settle.
 - **Serve**: build to disk (the out dir), `http.FileServer` over it, plus

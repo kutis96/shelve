@@ -178,9 +178,11 @@ Copy non-processed files byte-for-byte, preserving structure; honour
 
 ## Non-functional requirements
 
-- **NFR-1** Go ≥ 1.26; stdlib first. Allowed dependencies: a YAML parser,
-  goldmark (markdown), fsnotify (watch). Any other dependency needs a
-  justification in the commit message.
+- **NFR-1** Go ≥ 1.26; stdlib first. Allowed dependencies: goldmark
+  (markdown), fsnotify (watch). YAML is hand-rolled for the closed subset
+  (`internal/yamlite`, see `docs/jelly-surface.md §YAML`) — deliberately not a
+  library dependency. Any other dependency needs a justification in the commit
+  message.
 - **NFR-2** Deterministic output: stable ordering everywhere; identical
   inputs ⇒ identical bytes (except `site.time`), so oracle diffs are clean.
 - **NFR-3** Full build of this site < 1 s — it is tiny; slowness is a bug.

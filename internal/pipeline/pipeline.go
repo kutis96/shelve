@@ -596,11 +596,11 @@ func (b *builder) paginatorScope(page int) map[string]any {
 	if per <= 0 {
 		per = 1
 	}
-	total := b.totalPages()
+	total := b.totalPages() // may be 0 when the site has no posts
 	if page < 1 {
 		page = 1
 	}
-	if page > total {
+	if total > 0 && page > total {
 		page = total
 	}
 

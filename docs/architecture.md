@@ -46,8 +46,8 @@ both keys reversed; for equal dates the earlier filename is OLDER.
 | `internal/markdown` | kramdown-subset rendering (goldmark + deltas) | done (M1b/M3) |
 | `internal/liquid` | the closed Liquid subset | done (M2) |
 | `internal/pipeline` | build orchestration, pagination, stale cleanup | done (M3) |
-| `internal/server` | serve + live reload | stub (M4) |
-| `internal/watch` | debounced fsnotify wrapper | doc only (M4) |
+| `internal/server` | serve + live reload (SSE) | done (M4) |
+| `internal/watch` | debounced fsnotify wrapper | done (M4) |
 
 ## Key decisions
 
@@ -71,6 +71,17 @@ both keys reversed; for equal dates the earlier filename is OLDER.
 - **Serve**: build to disk (the out dir), `http.FileServer` over it, plus
   a live-reload script injected into HTML responses. Serving from disk
   keeps `shelve build` and `shelve serve` on the exact same code path.
+  Implementation notes: the injector drops the pre-set Content-Length
+  header (body is now longer; headers are uncommitted because responses
+  are buffered); SSE endpoint `/__shelve/live`, EventSource reconnects
+  across server restarts; rebuilds single-flight + coalesced (150 ms
+  debounce), failed rebuilds keep serving the last good output; the
+  output dir is excluded from the watch to avoid rebuild loops.
+- **CLI flags in any position** (`reorderFlags`): Go's flag package stops
+  parsing at the first positional argument, which silently dropped the
+  `-o out` that our own docs show AFTER the source dir — discovered by
+  the M4 serve test (output landed in CWD `_site`). Known value-flags
+  are moved ahead of positionals before parsing.
 - **Determinism**: all collections sorted before any template iteration
   (posts by date desc, then path; pages by path); no map-order leakage
   into output (NFR-2).
@@ -90,6 +101,10 @@ both keys reversed; for equal dates the earlier filename is OLDER.
   absent per owner decision)
 - **M4** serve / watch / live-reload. *Gate: manual browser pass on both
   macOS and (via CI artifacts) Linux.*
+  ✅ (2026-11-30 — functional pass on macOS: initial build, flag-order
+  fix, change → debounced rebuild → SSE `data: reload`, reloaded content
+  verified by curl; unit tests for watch coalescing/ignore and the
+  server hub/injection. Browser pass on Linux still owed via CI artifact.)
 - **M5** parity + deploy: release tag; oneday-repo GitHub Actions workflow
   (FR-14); `go run …@<tag>` pinned.
 

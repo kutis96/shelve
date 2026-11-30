@@ -44,7 +44,7 @@ Before writing code, read — in this order — this file,
 ```sh
 make build     # static binary into bin/shelve
 make test      # go test ./...
-make run       # shelve serve against the real site, :4000 (M4)
+make run       # shelve serve against the real site, :4000 (live rebuild)
 make oracle    # rebuild the Jekyll reference output (ground truth)
 make check     # scripts/verify-urls.sh — documented paths vs oracle
 make diffcheck # build + semantic diff of output vs the oracle (THE gate)

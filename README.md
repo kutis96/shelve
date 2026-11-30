@@ -11,22 +11,24 @@ name is the whole promise.
 
 ## Status
 
-**Build pipeline complete (M3, 2026-11-30).** `shelve build` reproduces the
+**Build + serve complete (M4, 2026-11-30).** `shelve build` reproduces the
 Jekyll oracle for the whole site — `make diffcheck` reports 67/68 files
 semantically identical; the one absent file is `feed.xml`, intentionally
-dropped (owner decision). Serve mode with live reload is next (M4), then
-the GitHub Pages deploy workflow (M5).
+dropped (owner decision). `shelve serve` adds live rebuild: edit a source
+file, the browser reloads itself (SSE push). Remaining: the GitHub Pages
+deploy workflow (M5).
 
 ## Usage
 
 ```sh
 make build     # static binary into bin/shelve
 bin/shelve build ../oneday.comesfrom.space -o _site
-# shelve serve — M4, not implemented yet
+make run       # serve the real site on :4000 with live rebuild
 ```
 
-`make diffcheck` rebuilds and semantically diffs the output against the
-Jekyll oracle (`make oracle`). `make check` verifies URL hygiene.
+Flags work before or after the source dir. `make diffcheck` rebuilds and
+semantically diffs the output against the Jekyll oracle (`make oracle`);
+`make check` verifies URL hygiene.
 
 ## Docs
 

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"go.yaml.in/yaml/v3" // YAML-org maintained successor to gopkg.in/yaml.v3 (archived 2024)
+	"github.com/kutis96/shelve/internal/yamlite"
 )
 
 // Split separates leading front matter from the document body.
@@ -37,9 +37,11 @@ func Split(raw []byte) (map[string]any, string, error) {
 
 	fields := map[string]any{}
 	if t := strings.TrimSpace(fm.String()); t != "" {
-		if err := yaml.Unmarshal([]byte(fm.String()), &fields); err != nil {
+		parsed, err := yamlite.Parse([]byte(fm.String()))
+		if err != nil {
 			return nil, "", fmt.Errorf("frontmatter: %w", err)
 		}
+		fields = parsed
 	}
 	return fields, s, nil
 }

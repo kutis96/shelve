@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 
-	"go.yaml.in/yaml/v3" // YAML-org maintained successor to gopkg.in/yaml.v3 (archived 2024)
+	"github.com/kutis96/shelve/internal/yamlite"
 )
 
 // Config is the subset of Jekyll configuration that shelve understands.
@@ -55,12 +55,11 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: reading %s: %w", path, err)
 	}
-	var raw map[string]any
-	if err := yaml.Unmarshal(data, &raw); err != nil {
+	// yamlite.Parse never returns a nil map on success (it always yields the
+	// top-level mapping), so no nil-guard is needed here.
+	raw, err := yamlite.Parse(data)
+	if err != nil {
 		return nil, fmt.Errorf("config: parsing %s: %w", path, err)
-	}
-	if raw == nil {
-		raw = map[string]any{}
 	}
 
 	cfg := &Config{Raw: raw}

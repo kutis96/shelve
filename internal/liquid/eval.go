@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // scope is a chain of variable maps (outer → inner).
@@ -220,6 +221,10 @@ func truthy(v any) bool {
 		return x
 	case string:
 		return x != ""
+	case int:
+		return x != 0
+	case int32:
+		return x != 0
 	case int64:
 		return x != 0
 	case float64:
@@ -261,12 +266,14 @@ func compare(op string, a, b any) (bool, error) {
 
 func asNumber(v any) (float64, bool) {
 	switch x := v.(type) {
+	case int:
+		return float64(x), true
+	case int32:
+		return float64(x), true
 	case int64:
 		return float64(x), true
 	case float64:
 		return x, true
-	case int:
-		return float64(x), true
 	}
 	return 0, false
 }
@@ -288,6 +295,10 @@ func toString(v any) string {
 			return "true"
 		}
 		return "false"
+	case int:
+		return strconv.Itoa(x)
+	case int32:
+		return strconv.FormatInt(int64(x), 10)
 	case int64:
 		return strconv.FormatInt(x, 10)
 	case float64:
@@ -324,12 +335,24 @@ func applyFilter(name string, args []any, val any) (any, error) {
 				n = int(f)
 			}
 		}
+		// Liquid (liquid-4.0.4 standardfilters.rb): the RESULT is exactly
+		// `length` bytes — input[0...(length-len(ellipsis))] + ellipsis.
+		// Verified against the oracle: truncate:160 → 157 chars + "..." = 160.
 		s := toString(val)
-		r := []rune(s)
-		if len(r) <= n {
+		if len(s) <= n {
 			return s, nil
 		}
-		return string(r[:n-1]) + "...", nil
+		l := n - 3 // len("...")
+		if l < 0 {
+			l = 0
+		}
+		cut := s[:l]
+		// Ruby slices bytes; back off to a UTF-8 boundary so we never emit an
+		// invalid sequence (identical for this site's ASCII descriptions).
+		for len(cut) > 0 && !utf8.RuneStart(cut[len(cut)-1]) {
+			cut = cut[:len(cut)-1]
+		}
+		return cut + "...", nil
 
 	case "prepend":
 		if len(args) != 1 {

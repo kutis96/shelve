@@ -142,11 +142,12 @@ c" | strip_newlines }}`, map[string]any{}, "abc"}, // real newlines inside the q
 		}
 	}
 
-	// truncate: 160 → first 159 chars + "..." (oracle ellipsis is three dots)
+	// truncate: the RESULT is exactly `length` bytes — Liquid 4.0.4 does
+	// input[0...(length-3)] + "..." (oracle fact: truncate:160 → 157 chars + "...").
 	long := strings.Repeat("a", 200)
 	got, _ := e.Render(`{{ x | truncate: 160 }}`, map[string]any{"x": long})
-	if len(got) != 162 || !strings.HasSuffix(got, "...") {
-		t.Errorf("truncate len = %d (want 162), suffix ok=%v", len(got), strings.HasSuffix(got, "..."))
+	if len(got) != 160 || !strings.HasSuffix(got, "...") {
+		t.Errorf("truncate len = %d (want 160), suffix ok=%v", len(got), strings.HasSuffix(got, "..."))
 	}
 	short := "abc"
 	if got, _ := e.Render(`{{ x | truncate: 160 }}`, map[string]any{"x": short}); got != "abc" {

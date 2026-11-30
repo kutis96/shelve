@@ -6,3 +6,4 @@ project/2023/05/09/minivolt.html
 project/2023/05/16/aircat.html
 project/2025/11/21/dectime.html
 project/2026/11/28/bitforge.html
+project/2026/11/29/dithering.html

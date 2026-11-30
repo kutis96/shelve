@@ -43,6 +43,7 @@ func TestPostURL_RealPosts(t *testing.T) {
 		{"2023-12-05-esp-thermal-camera.md", "2023-12-05", []string{"docs"}},
 		{"2025-11-21-dectime.md", "2025-11-21", []string{"project"}},
 		{"2026-11-28-bitforge.md", "2026-11-28", []string{"project"}},
+		{"2026-11-29-dithering.md", "2026-11-29", []string{"project"}},
 	}
 	if len(posts) != len(wantSet) {
 		t.Fatalf("fixture has %d entries, table has %d posts — keep them in sync", len(wantSet), len(posts))

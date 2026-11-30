@@ -2,7 +2,7 @@ GO      ?= go
 SRC     ?= ../oneday.comesfrom.space
 ADDR    ?= :4000
 
-.PHONY: all build test run check oracle clean
+.PHONY: all build test run check diffcheck oracle clean
 
 all: build
 
@@ -20,6 +20,12 @@ run:
 # Verify every concrete path documented in this repo against the oracle.
 check:
 	./scripts/verify-urls.sh
+
+# Semantic diff of a fresh shelve build against the Jekyll oracle (M3 gate).
+diffcheck:
+	rm -rf /tmp/shelve-out
+	CGO_ENABLED=0 $(GO) run ./cmd/shelve build -o /tmp/shelve-out $(SRC)
+	python3 scripts/diffcheck.py /tmp/shelve-out $(SRC)/_site
 
 # Rebuild the Jekyll reference output (ground truth) in the site repo.
 oracle:

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3" // YAML-org maintained successor to gopkg.in/yaml.v3 (archived 2024)
 )
 
 // Split separates leading front matter from the document body.

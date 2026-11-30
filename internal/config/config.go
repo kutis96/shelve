@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3" // YAML-org maintained successor to gopkg.in/yaml.v3 (archived 2024)
 )
 
 // Config is the subset of Jekyll configuration that shelve understands.

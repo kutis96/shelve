@@ -172,9 +172,13 @@ Copy non-processed files byte-for-byte, preserving structure; honour
 - `shelve build -o <dir>` must produce a Pages-ready tree.
 - Must run on GitHub Actions `ubuntu-latest` (free tier): static binary
   (`CGO_ENABLED=0`), no runtime dependencies, no non-Go tooling.
-- Planned workflow (lives in the **oneday** repo, not here): checkout →
-  setup-go → `go run github.com/kutis96/shelve/cmd/shelve@<tag> build -o
-  docs` → upload-pages-artifact → deploy-pages. Pin shelve by tag.
+- Workflow (lives in the **oneday** repo, not here —
+  `.github/workflows/deploy.yml`, added 2026-11-30): checkout → setup-go →
+  `go run github.com/kutis96/shelve/cmd/shelve@<tag> build . -o _site` →
+  configure-pages → upload-pages-artifact → deploy-pages. Pin shelve by tag
+  (currently v0.1.1). shelve is a **public** Go module, so `go run …@<tag>` simply fetches it from the
+  public module proxy — no auth or secrets needed. Output goes to `_site` — the site's existing Pages
+  artifact dir — not a new one.
 
 ## Non-functional requirements
 

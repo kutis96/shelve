@@ -63,7 +63,9 @@ make diffcheck # build + semantic diff of output vs the oracle (THE gate)
 
 ## Do not
 
-- modify `../oneday.comesfrom.space` (it is the oracle source)
+- modify `../oneday.comesfrom.space` (it is the oracle source) — **except**
+  the GitHub Pages deploy workflow, which lives there by design (FR-14/M5);
+  never touch its site content or Jekyll files
 - add RSS/feed generation (explicitly out of scope — owner decision
   2026-11-28)
 - commit generated `_site/` output or `bin/`

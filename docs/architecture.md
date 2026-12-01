@@ -117,6 +117,8 @@ both keys reversed; for equal dates the earlier filename is OLDER.
   server hub/injection. Browser pass on Linux still owed via CI artifact.)
 - **M5** parity + deploy: release tag; oneday-repo GitHub Actions workflow
   (FR-14); `go run …@<tag>` pinned.
+  ✅ (2026-11-30 — `.github/workflows/deploy.yml` in the oneday repo replaces
+  the Jekyll/Ruby build: setup-go → `go run github.com/kutis96/shelve/cmd/shelve@v0.1.1 build . -o _site`, shelve is public so `go run …@v0.1.1` needs no auth, output to `_site`. Tag v0.1.1 cut & pushed. *Owed:* one green end-to-end Actions run in the oneday repo.)
 
 ## Testing
 

@@ -388,17 +388,24 @@ func paginatedBase(paginatePath string) string {
 	return p + "index.html"
 }
 
-// pagePathFor is the output path of page N of the paginated index.
-func (b *builder) pagePathFor(p int) string {
-	if p == 1 {
-		return b.paginate.url
-	}
-	s := strings.Replace(b.cfg.PaginatePath, ":num", strconv.Itoa(p), 1)
+// numPath is the /N/ output path of paginated page N (e.g. "projects/2/index.html").
+func (b *builder) numPath(n int) string {
+	s := strings.Replace(b.cfg.PaginatePath, ":num", strconv.Itoa(n), 1)
 	s = strings.TrimPrefix(s, "/")
 	if !strings.HasSuffix(s, "/") {
 		s += "/"
 	}
 	return s + "index.html"
+}
+
+// pagePathFor is the primary output path of page N. Page 1 uses the base doc URL;
+// pages N>=2 use the /N/ form. (On multi-page sites page 1 is ALSO emitted at its
+// /1/ alias — see outputAll — so the uniform /N/ neighbour links all resolve.)
+func (b *builder) pagePathFor(p int) string {
+	if p == 1 {
+		return b.paginate.url
+	}
+	return b.numPath(p)
 }
 
 // neighborPath is the Jekyll-style neighbour URL ("//projects/2/"):
@@ -654,9 +661,18 @@ func (b *builder) outputAll() error {
 			return err
 		}
 	}
+	multiPage := b.totalPages() >= 2
 	for _, po := range b.pagOut {
 		if err := b.writeDoc(po.path, po.html); err != nil {
 			return err
+		}
+		// Page 1 is also reachable at its /1/ alias so the uniform /N/ prev/next
+		// links (neighborPath) all resolve. Emitted only for multi-page sites: a
+		// single page has no neighbours and stays byte-identical to before.
+		if multiPage && po.page == 1 && b.paginate.url != b.numPath(1) {
+			if err := b.writeDoc(b.numPath(1), po.html); err != nil {
+				return err
+			}
 		}
 	}
 	for _, s := range b.static {

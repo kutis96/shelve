@@ -5,6 +5,5 @@ url: ""
 timezone: UTC
 excerpt_separator: <!--more-->
 paginate: 2
-paginate_path: "/projects/:num/"
 exclude:
   - notes.md

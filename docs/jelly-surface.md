@@ -34,8 +34,8 @@ Verified inventory (2026-11-30; `_config.yml` + all 21 front-matter blocks):
 |---|---|---|
 | `key: plain-scalar` | config, all front matter | `title: ONEDAY.COMESFROM.SPACE`, `permalink: /404.html` |
 | integer scalar | `_config.yml` only | `paginate: 16` (the site's sole int) |
-| double-quoted string (+ optional inline comment) | config, post titles | `"/projects/:num/"`; `baseurl: "" # the subpath…` |
-| `- scalar` list under a bare key | front matter (`categories`, `tags`) | `  - implemented` |
+| double-quoted string (+ optional inline comment) | config, post titles | `baseurl: "" # the subpath…` |
+| `- scalar` list under a bare key | front matter (`categories`, `tags`, `collections`) | `  - implemented`; `  - projects` |
 | folded block scalar `>-` (header may carry an inline comment) | `_config.yml` description | `description: >- # this means to ignore newlines until "baseurl:"` |
 | full-line comments, blank lines | everywhere | `# Site settings` |
 
@@ -98,6 +98,7 @@ today are `"%b %d, %Y"` and `"%Y"`.
 
 - `site`: `title email author description baseurl url github_username
   time pages posts paginate`
+- post front matter may carry `collections:` (list of collection names, FR-9)
 - `page`: `url title date excerpt content layout permalink previous next`
   + any front-matter field (e.g. `meta`)
 - `post`: `url title date excerpt content categories tags previous next`

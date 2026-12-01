@@ -40,7 +40,7 @@ Parse `_config.yml`. Keys in use on this site:
 | `github_username` | `kutis96` | informational on this site |
 | `timezone` | `Europe/Prague` | best effort (FR-11) |
 | `excerpt_separator` | `<!--more-->` | FR-7 |
-| `paginate`, `paginate_path` | `16`, `/projects/:num/` | FR-9 |
+| `paginate` | `16` | FR-9 (page size for all collections) |
 | `exclude` | `[README.md]` | FR-13 |
 | `plugins` | `jekyll-feed`, `jekyll-paginate` | only the paginate behaviour is implemented; **jekyll-feed is explicitly out of scope** (owner decision, 2026-11-28) |
 
@@ -132,16 +132,28 @@ Closed, enumerated set — full inventory with file-level examples in
 
 Anything not in the inventory is out of scope until the site needs it.
 
-### FR-9 · Pagination (jekyll-paginate)
-One paginated page today (the projects index); implement the general case:
-- `paginate` (16) posts per page;
-- page 1 at the base path; page N ≥ 2 at `paginate_path` with `:num`
-  substituted and an index document (no such higher page exists in the
-  oracle today — 9 posts ÷ 16/page = exactly one page, which exercises the
-  "NO MORE RESULTS" branch);
-- variables: `paginator.posts`, `.page`, `.total_pages`, `.total_posts`,
-  `.previous_page`, `.next_page`, `.previous_page_path`,
-  `.next_page_path` (neighbour paths as full URL paths).
+### FR-9 · Pagination (collections)
+Posts declare membership via the front-matter list `collections:`; a
+collection exists when it is claimed by ≥1 post AND an index document lives
+at `/<name>/`. The name maps to URLs by convention — `projects` →
+`/projects/:num/`, nested names allowed (`tags/arduino` →
+`/tags/arduino/:num/`). A post may claim several collections.
+- `paginate` (16) is the page size for all collections; 0 or absent disables
+  pagination entirely;
+- page 1 at the base path (`/<name>/`); pages N ≥ 2 at `/<name>/N/`; a
+  multi-page collection ALSO emits page 1 at its `/1/` alias so the uniform
+  `/N/` prev/next links all resolve (single-page collections emit no alias —
+  byte-identical to before);
+- a claim with no index document is a build warning on stderr; the post still
+  renders normally. An index document with no claiming posts is just a static
+  page;
+- variables: `paginator.posts`, `.page`, `.per_page`, `.total_pages`,
+  `.total_posts`, `.previous_page`, `.next_page`, `.previous_page_path`,
+  `.next_page_path` (neighbour paths as full URL paths), scoped per
+  collection.
+The regression fixture pins the edges: one claim with no index document
+(`tags/image`) exercises the warning path, and a post claiming two
+collections (`projects` + `tags/fpga`) exercises multi-membership.
 
 ### FR-10 · Template data model
 - `site`: `time`, `pages` (non-post documents), `posts` (newest first), and

@@ -17,7 +17,7 @@ per document:
   layout    ──► layout chain innermost→outermost, Liquid only, content =
                 rendered body; the oracle keeps layout HTML byte-exact,
                 so it is never re-run through markdown
-pagination  ──► one output per page-number of paginated pages
+pagination  ──► one output per page-number, per claimed collection (FR-9)
 static copy ──► assets, byte-for-byte, minus exclude
 write       ──► outDir                      (internal/pipeline)
 ```
@@ -27,8 +27,8 @@ Ordering matters and follows Jekyll: **Liquid runs before markdown**
 is split on the separator in RAW markdown, then each half is Liquid-
 rendered and markdown-converted separately; URLs resolve after dates exist
 (post permalinks embed the date) but before any Liquid runs (templates read
-`page.url`); pagination slices the post list before Liquid runs for paginated
-pages. Template variables `post.excerpt` / `page.excerpt` are the FINAL
+`page.url`); each collection slices its claiming posts before Liquid runs
+for that index's pages. Template variables `post.excerpt` / `page.excerpt` are the FINAL
 rendered HTML (FR-7).
 
 Post order: date descending, tie-break path DESCENDING in our newest-first

@@ -13,9 +13,11 @@
 //  4. the layout chain (innermost first), Liquid only, with the rendered
 //     body as {{ content }}
 //
-// The paginated index (paginate_path) is rendered once per page number with
-// a page-specific paginator scope; page 1 keeps the document's own URL,
-// page N≥2 lands at paginate_path with :num substituted.
+// Collections (FR-9): posts claim collections via front matter
+// (`collections:`); a collection exists when it is claimed and an index
+// document lives at /<name>/ ("projects" → /projects/:num/). Each is rendered
+// once per page number with a page-specific paginator scope; page 1 keeps the
+// document's own URL, page N≥2 lands at /<name>/N/.
 package pipeline
 
 import (
@@ -69,11 +71,23 @@ type builder struct {
 	static   []string // source-relative asset paths, copied byte-for-byte
 	linkOf   map[string]string
 	written  map[string]bool // output-relative paths produced by this build
-	paginate *doc            // the paginated index document, nil when none
-	pagOut   []pagOutput
+	collections []*collection // paginated collections (FR-9), sorted by name
+	collOut     []collPage    // rendered pages across all collections, in output order
 }
 
-type pagOutput struct {
+// collection is one paginated index: the document at /<name>/ plus the posts
+// that claim it via front matter `collections:`. The name maps to URLs by
+// convention — "projects" → /projects/:num/, "tags/arduino" →
+// /tags/arduino/:num/.
+type collection struct {
+	name  string
+	doc   *doc // index document; doc.url == name + "/index.html"
+	posts []*doc // claiming posts, in b.posts order (newest first)
+}
+
+// collPage is one rendered page of a collection.
+type collPage struct {
+	coll *collection
 	page int
 	path string
 	html string
@@ -326,18 +340,57 @@ func (b *builder) buildModel() error {
 		b.linkOf[d.path] = jekyllURL(d.url)
 	}
 
-	// jekyll-paginate: the document at the paginate_path base is the
-	// paginated index (FR-9).
-	if b.cfg.Paginate > 0 && b.cfg.PaginatePath != "" {
-		base := paginatedBase(b.cfg.PaginatePath)
-		for _, d := range b.docs {
-			if d.url == base {
-				b.paginate = d
+	// Collections (FR-9): posts claim collections in front matter; a
+	// collection exists when it is claimed and an index document lives at
+	// /<name>/. Name maps to URL by convention ("projects" → /projects/:num/).
+	b.discoverCollections()
+	return nil
+}
+
+func (b *builder) discoverCollections() {
+	if b.cfg.Paginate <= 0 {
+		return
+	}
+	claims := map[string][]*doc{}
+	for _, p := range b.posts {
+		list, ok := p.fm["collections"].([]any)
+		if !ok {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, v := range list {
+			name, ok := v.(string)
+			if !ok || name == "" {
+				continue
+			}
+			name = strings.Trim(name, "/")
+			if name == "" || seen[name] {
+				continue
+			}
+			seen[name] = true
+			claims[name] = append(claims[name], p)
+		}
+	}
+	names := make([]string, 0, len(claims))
+	for n := range claims {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		want := name + "/index.html"
+		var d *doc
+		for _, doc := range b.docs {
+			if doc.url == want {
+				d = doc
 				break
 			}
 		}
+		if d == nil {
+			fmt.Fprintf(os.Stderr, "shelve: warning: %d post(s) claim collection %q but no index document exists at /%s/\n", len(claims[name]), name, name)
+			continue
+		}
+		b.collections = append(b.collections, &collection{name: name, doc: d, posts: claims[name]})
 	}
-	return nil
 }
 
 func (b *builder) docURL(d *doc) (string, error) {
@@ -375,51 +428,22 @@ func jekyllURL(rel string) string {
 	return "/" + rel
 }
 
-// paginatedBase maps paginate_path to the index document's output path
-// ("/projects/:num/" → "projects/index.html").
-func paginatedBase(paginatePath string) string {
-	p := strings.TrimPrefix(paginatePath, "/")
-	if i := strings.Index(p, ":num"); i >= 0 {
-		p = p[:i]
-	}
-	if !strings.HasSuffix(p, "/") {
-		p += "/"
-	}
-	return p + "index.html"
+// numPath is the output path of page N ("projects/2/index.html").
+func (c *collection) numPath(n int) string {
+	return c.name + "/" + strconv.Itoa(n) + "/index.html"
 }
 
-// numPath is the /N/ output path of paginated page N (e.g. "projects/2/index.html").
-func (b *builder) numPath(n int) string {
-	s := strings.Replace(b.cfg.PaginatePath, ":num", strconv.Itoa(n), 1)
-	s = strings.TrimPrefix(s, "/")
-	if !strings.HasSuffix(s, "/") {
-		s += "/"
-	}
-	return s + "index.html"
+// neighborPath is the neighbour URL for prev/next links ("/projects/2/").
+func (c *collection) neighborPath(n int) string {
+	return "/" + c.name + "/" + strconv.Itoa(n) + "/"
 }
 
-// pagePathFor is the primary output path of page N. Page 1 uses the base doc URL;
-// pages N>=2 use the /N/ form. (On multi-page sites page 1 is ALSO emitted at its
-// /1/ alias — see outputAll — so the uniform /N/ neighbour links all resolve.)
-func (b *builder) pagePathFor(p int) string {
-	if p == 1 {
-		return b.paginate.url
-	}
-	return b.numPath(p)
-}
-
-// neighborPath is the Jekyll-style neighbour URL ("//projects/2/"):
-// paginate_path with :num substituted, leading and trailing slashes kept.
-func (b *builder) neighborPath(n int) string {
-	return strings.Replace(b.cfg.PaginatePath, ":num", strconv.Itoa(n), 1)
-}
-
-func (b *builder) totalPages() int {
-	per := b.cfg.Paginate
+// totalPages is the page count at per-page size per.
+func (c *collection) totalPages(per int) int {
 	if per <= 0 {
 		per = 1
 	}
-	return (len(b.posts) + per - 1) / per
+	return (len(c.posts) + per - 1) / per
 }
 
 // ---------------------------------------------------------------------------
@@ -427,27 +451,33 @@ func (b *builder) totalPages() int {
 // ---------------------------------------------------------------------------
 
 func (b *builder) renderAll() error {
-	// Posts and non-paginated pages first: none of them read `paginator`
-	// (verified by template inventory), and the paginated index needs their
-	// rendered excerpts, so it goes last.
-	placeholder := b.paginatorScope(1)
+	// Posts and non-index pages first: none of them read `paginator`
+	// (verified by template inventory), and collection indexes need their
+	// rendered excerpts, so they go last.
+	index := map[*doc]bool{}
+	for _, c := range b.collections {
+		index[c.doc] = true
+	}
 	for _, d := range b.docs {
-		if d == b.paginate {
+		if index[d] {
 			continue
 		}
-		if err := b.renderDoc(d, placeholder); err != nil {
+		if err := b.renderDoc(d, nil); err != nil {
 			return err
 		}
 	}
 
-	if b.paginate == nil {
-		return nil
-	}
-	for p := 1; p <= b.totalPages(); p++ {
-		if err := b.renderDoc(b.paginate, b.paginatorScope(p)); err != nil {
-			return err
+	for _, c := range b.collections {
+		for p := 1; p <= c.totalPages(b.cfg.Paginate); p++ {
+			if err := b.renderDoc(c.doc, b.paginatorScope(c, p)); err != nil {
+				return err
+			}
+			path := c.doc.url // page 1 keeps the document's own URL
+			if p > 1 {
+				path = c.numPath(p)
+			}
+			b.collOut = append(b.collOut, collPage{coll: c, page: p, path: path, html: c.doc.outputHTML})
 		}
-		b.pagOut = append(b.pagOut, pagOutput{page: p, path: b.pagePathFor(p), html: b.paginate.outputHTML})
 	}
 	return nil
 }
@@ -595,15 +625,15 @@ func (b *builder) pageListScope() []any {
 	return out
 }
 
-// paginatorScope is the jekyll-paginate surface for page N (1-based).
+// paginatorScope is the jekyll-paginate surface for collection c, page N (1-based).
 // Absent neighbours omit their keys (nil → falsy in templates), matching
 // the oracle's `{% if paginator.previous_page %}` usage.
-func (b *builder) paginatorScope(page int) map[string]any {
+func (b *builder) paginatorScope(c *collection, page int) map[string]any {
 	per := b.cfg.Paginate
 	if per <= 0 {
 		per = 1
 	}
-	total := b.totalPages() // may be 0 when the site has no posts
+	total := c.totalPages(per)
 	if page < 1 {
 		page = 1
 	}
@@ -614,10 +644,10 @@ func (b *builder) paginatorScope(page int) map[string]any {
 	items := make([]any, 0, per)
 	lo := (page - 1) * per
 	hi := lo + per
-	if hi > len(b.posts) {
-		hi = len(b.posts)
+	if hi > len(c.posts) {
+		hi = len(c.posts)
 	}
-	for _, p := range b.posts[lo:hi] {
+	for _, p := range c.posts[lo:hi] {
 		m := map[string]any{
 			"url":     jekyllURL(p.url),
 			"date":    p.date,
@@ -634,16 +664,16 @@ func (b *builder) paginatorScope(page int) map[string]any {
 		"page":        page,
 		"per_page":    per,
 		"posts":       items,
-		"total_posts": len(b.posts),
+		"total_posts": len(c.posts),
 		"total_pages": total,
 	}
 	if page > 1 {
 		s["previous_page"] = page - 1
-		s["previous_page_path"] = b.neighborPath(page - 1)
+		s["previous_page_path"] = c.neighborPath(page - 1)
 	}
 	if page < total {
 		s["next_page"] = page + 1
-		s["next_page_path"] = b.neighborPath(page + 1)
+		s["next_page_path"] = c.neighborPath(page + 1)
 	}
 	return s
 }
@@ -653,24 +683,27 @@ func (b *builder) paginatorScope(page int) map[string]any {
 // ---------------------------------------------------------------------------
 
 func (b *builder) outputAll() error {
+	index := map[*doc]bool{}
+	for _, c := range b.collections {
+		index[c.doc] = true
+	}
 	for _, d := range b.docs {
-		if d == b.paginate {
+		if index[d] {
 			continue
 		}
 		if err := b.writeDoc(d.url, d.outputHTML); err != nil {
 			return err
 		}
 	}
-	multiPage := b.totalPages() >= 2
-	for _, po := range b.pagOut {
+	for _, po := range b.collOut {
 		if err := b.writeDoc(po.path, po.html); err != nil {
 			return err
 		}
 		// Page 1 is also reachable at its /1/ alias so the uniform /N/ prev/next
-		// links (neighborPath) all resolve. Emitted only for multi-page sites: a
-		// single page has no neighbours and stays byte-identical to before.
-		if multiPage && po.page == 1 && b.paginate.url != b.numPath(1) {
-			if err := b.writeDoc(b.numPath(1), po.html); err != nil {
+		// links (neighborPath) all resolve. Emitted only for multi-page
+		// collections: a single page has no neighbours and stays byte-identical.
+		if po.page == 1 && po.coll.totalPages(b.cfg.Paginate) >= 2 {
+			if err := b.writeDoc(po.coll.numPath(1), po.html); err != nil {
 				return err
 			}
 		}

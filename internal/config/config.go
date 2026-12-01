@@ -38,9 +38,10 @@ type Config struct {
 	// ExcerptSeparator splits raw markdown into excerpt and content (FR-7).
 	ExcerptSeparator string
 
-	// Pagination — jekyll-paginate semantics (FR-9).
-	Paginate     int
-	PaginatePath string
+	// Paginate is the posts-per-page size for all collections (FR-9); 0 or
+	// absent disables pagination. Collection names map to URLs by convention
+	// ("projects" → /projects/:num/), so no path config is needed.
+	Paginate int
 
 	// Exclude lists source paths that must not be processed or copied.
 	Exclude []string
@@ -73,7 +74,6 @@ func Load(path string) (*Config, error) {
 	cfg.Timezone = stringOf(raw, "timezone")
 	cfg.ExcerptSeparator = stringOf(raw, "excerpt_separator")
 	cfg.Paginate = intOf(raw, "paginate")
-	cfg.PaginatePath = stringOf(raw, "paginate_path")
 	if list, ok := raw["exclude"].([]any); ok {
 		for _, v := range list {
 			if s, ok := v.(string); ok {

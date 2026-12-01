@@ -34,8 +34,10 @@ func TestLoad_RealConfigFixture(t *testing.T) {
 	if got, want := cfg.Paginate, 16; got != want {
 		t.Errorf("Paginate = %d, want %d", got, want)
 	}
-	if got, want := cfg.PaginatePath, "/projects/:num/"; got != want {
-		t.Errorf("PaginatePath = %q, want %q", got, want)
+	// paginate_path is no longer read (collection names map to URLs by
+	// convention); it must be tolerated and survive in Raw.
+	if _, ok := cfg.Raw["paginate_path"]; !ok {
+		t.Error("Raw missing paginate_path key")
 	}
 	if len(cfg.Exclude) != 1 || cfg.Exclude[0] != "README.md" {
 		t.Errorf("Exclude = %v, want [README.md]", cfg.Exclude)

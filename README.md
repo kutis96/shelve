@@ -9,14 +9,18 @@ supported subset is exactly what that one site uses, and it grows only when
 the site grows. One day the subset may be big enough for other sites — the
 name is the whole promise.
 
+**Authorship.** Designed and implemented by Qwen 3.8 27B, running in LM
+Studio Bionic, in collaboration with its owner — an AI model building a
+one-person static site generator, one closed subset at a time.
+
 ## Status
 
-**Build + serve complete (M4, 2026-11-30).** `shelve build` reproduces the
+**All milestones complete (M0–M5, 2026-12-01).** `shelve build` reproduces the
 Jekyll oracle for the whole site — `make diffcheck` reports 67/68 files
 semantically identical; the one absent file is `feed.xml`, intentionally
 dropped (owner decision). `shelve serve` adds live rebuild: edit a source
-file, the browser reloads itself (SSE push). Remaining: the GitHub Pages
-deploy workflow (M5).
+file, the browser reloads itself (SSE push). The GitHub Pages deploy (M5) is done
+— shelve builds the site as a public Go module.
 
 ## Usage
 

@@ -58,6 +58,9 @@ make diffcheck # build + semantic diff of output vs the oracle (THE gate)
 - `make build`, `make test`, `make check` pass
 - if it touches rendered output: `make diffcheck` (semantic diff vs the
   oracle, `scripts/diffcheck.py`) shows no new mismatches
+- if it changes rendering behaviour: keep the pipeline regression baseline
+  green (`go test ./internal/pipeline/ -run TestBuildRegressionSite`); for an
+  intended change regenerate with `-regressgen` and review the golden diff
 - if it changes the supported subset: `docs/jelly-surface.md` updated
 - the commit message says which milestone / FR it advances
 

@@ -124,6 +124,13 @@ both keys reversed; for equal dates the earlier filename is OLDER.
 
 - Table-driven unit tests per package; oracle-derived fixtures in
   `testdata/` (copied from the site repo, committed, not edited).
+- **Rendering regression baseline** (`internal/pipeline`,
+  `TestBuildRegressionSite`): builds a small representative site
+  (`testdata/regress`) and asserts byte-identical output against committed
+  goldens (`testdata/regress-golden`). Self-contained — no Jekyll or live-site
+  dependency. Catches unintended rendering changes (e.g. from new extensions).
+  Regenerate after an intended change with `go test ./internal/pipeline/
+  -regressgen`, then review + commit the golden diff.
 - `scripts/verify-urls.sh` in CI: documented paths must exist in the
   oracle.
 - No network access in tests.

@@ -1,0 +1,4 @@
+<nav>
+{% assign pages = site.pages | sort:"title" %}
+{% for p in pages %}<a href="{{ p.url | prepend: site.baseurl }}">{{ p.title }}</a>{% endfor %}
+</nav>

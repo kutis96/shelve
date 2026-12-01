@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ page.title }} | {{ site.title }}</title>
+</head>
+<body>
+{% include sidebar.html %}
+<main>
+{{ content }}
+</main>
+<footer>&copy; {{ site.description | escape }}</footer>
+</body>
+</html>
